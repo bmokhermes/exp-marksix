@@ -1,0 +1,5 @@
+{
+  "note": "Official next-draw dates read from https://bet.hkjc.com/en/marksix on 2026-12-20 (page is JS-rendered, so curl cannot scrape it). Next draw 26/135 on 2026-12-22, stop-selling 21:15 HKT. Update this file when the snapshot goes stale; the app extends beyond it with the normal Tue/Thu/Sat rule and labels those as inferred.",
+  "nextIssue": "26/135",
+  "dates": ["2026-12-22", "2026-12-24", "2026-12-27", "2027-01-02"]
+}
