@@ -2,7 +2,7 @@
    non-versioned SWR cache. Live HKJC GraphQL calls are POSTs (Cache API
    cannot key them by body), so they bypass the SW and the app keeps the
    last good response in localStorage as its offline fallback. */
-const BUILD = 'v1';
+const BUILD = 'v2';
 const SHELL = 'hk6-shell-' + BUILD;
 const DATA = 'hk6-data-v1';
 const SHELL_FILES = [

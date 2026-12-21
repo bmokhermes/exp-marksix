@@ -2,7 +2,7 @@
    Data: bundled snapshot (data/snapshot.json, official HKJC backfill) overlaid
    with a live HKJC GraphQL refresh (CORS * verified with Origin header). */
 'use strict';
-const BUILD = 'v1';
+const BUILD = 'v2';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -18,6 +18,7 @@ const FIXTURES_URL = 'https://bet.hkjc.com/en/marksix/fixtures';
 const LIVE_KEY = 'hk6.live.v1';
 const PREF_KEY = 'hk6.prefs.v1';
 const DRAW_TIME_HKT = { h: 21, m: 15 }; /* stop-selling / draw time 21:15 HKT */
+const SINCE49_DATE = '2002-07-04'; /* first 6/49 draw (02/053); pool went 47 -> 49 balls (HKJC) */
 
 const QUERY = `
 fragment lotteryDrawsFragment on LotteryDraw {
@@ -411,13 +412,38 @@ function trueGap() {
   for (let n = 1; n <= 49; n++) if (!seen[n]) gap[n] = DRAWS.length;
   return gap;
 }
+function since49Draws() {
+  return DRAWS.filter(d => d[1] >= SINCE49_DATE);
+}
+function fillSince49() {
+  const el = $('#since49Body'); if (!el) return;
+  const draws = since49Draws();
+  const n = draws.length;
+  if (!n) { el.innerHTML = '<div class="empty">暫無 6/49 制資料</div>'; return; }
+  const freq = new Array(50).fill(0);
+  for (const d of draws) for (const b of d[2]) freq[b]++;
+  const maxF = Math.max.apply(null, freq.slice(1));
+  const minF = Math.min.apply(null, freq.slice(1));
+  let h = '<p class="small muted" style="margin:0 0 10px">2002-07-04（02/053）起至今共 ' + n.toLocaleString() + ' 期。每個號碼嘅出現率 = 正碼出現次數 ÷ 期數；理論值 6/49 = 12.24%。</p><div class="freqgrid">';
+  for (let b = 1; b <= 49; b++) {
+    const t = maxF === minF ? 0.5 : (freq[b] - minF) / (maxF - minF);
+    const pct = (freq[b] / n * 100).toFixed(1);
+    h += '<div class="cell"><span class="ball ' + waveCls(b) + '" style="opacity:' + (0.45 + 0.55 * t).toFixed(2) + '">' + b + '</span>' +
+      '<div class="cnt num" style="color:var(--ink);font-weight:800;font-size:12.5px">' + pct + '%</div>' +
+      '<div class="cnt num">' + freq[b].toLocaleString() + ' 次</div></div>';
+  }
+  h += '</div>';
+  el.innerHTML = h;
+}
 function renderStats() {
   const ranges = [[30, '近 30 期'], [50, '近 50 期'], [100, '近 100 期'], [365, '近 365 期'], [0, '全部']];
   let h = '<h1 class="viewtitle">號碼統計</h1><p class="viewsub">純粹係歷史出現次數同分佈，唔代表下一期會出咩號。理性投注。</p>';
   h += '<div class="seg" id="statsSeg">' + ranges.map(r => '<button type="button" data-range="' + r[0] + '"' + (statsRange === r[0] ? ' class="on"' : '') + '>' + r[1] + '</button>').join('') + '</div>';
   h += '<div class="seg" id="statsIncl"><button type="button" data-incl="0"' + (!statsInclSpecial ? ' class="on"' : '') + '>只計正碼</button><button type="button" data-incl="1"' + (statsInclSpecial ? ' class="on"' : '') + '>包括特別號</button></div>';
+  h += '<section class="card"><h2>自 6/49 制以來每號出現率</h2><div id="since49Body"></div></section>';
   h += '<div id="statsBody"></div>';
   view().innerHTML = h;
+  fillSince49();
   $('#statsSeg').addEventListener('click', e => {
     const b = e.target.closest('button[data-range]'); if (!b) return;
     statsRange = parseInt(b.dataset.range, 10);
@@ -550,6 +576,13 @@ function runSelfTest() {
   t('first scheduled issue is 26/135', sched.length && nextIssueFor(sched[0].iso) === '26/135');
   t('wave(21)=green wave(32)=green wave(4)=blue', waveCls(21) === 'w-g' && waveCls(32) === 'w-g' && waveCls(4) === 'w-b');
   t('133 prizes 1st div 20322060', BY_ISSUE.get('26/133') && Number(BY_ISSUE.get('26/133')[8][0][0]) === 20322060);
+  const s49 = since49Draws();
+  const s49oldest = s49[s49.length - 1];
+  t('since49 starts at 02/053 on 2002-07-04', s49oldest && s49oldest[0] === '02/053' && s49oldest[1] === '2002-07-04');
+  let s49sum = 0; const s49freq = new Array(50).fill(0);
+  for (const d of s49) for (const b of d[2]) { s49freq[b]++; s49sum++; }
+  t('since49 freq sum = draws*6', s49.length > 3000 && s49sum === s49.length * 6);
+  t('since49 ratio #49 ~13.5% #41 ~11.1% (snapshot-era)', Math.abs(s49freq[49] / s49.length * 100 - 13.46) < 0.15 && Math.abs(s49freq[41] / s49.length * 100 - 11.11) < 0.15);
   return res;
 }
 function renderSelfTest() {
